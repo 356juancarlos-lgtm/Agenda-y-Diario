@@ -1,0 +1,425 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Agenda y Diario</title>
+  <link rel="manifest" href="manifest.json">
+  <meta name="theme-color" content="#1976d2">
+  <script>
+  if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('service-worker.js');
+  }
+</script>
+  <style>
+    body {
+      font-family: system-ui, sans-serif;
+      margin: 0;
+      background: #f5f5f5;
+      color: #222;
+      padding-bottom: 80px;
+    }
+
+    header {
+      background: #1976d2;
+      color: white;
+      padding: 1rem;
+      text-align: center;
+      font-size: 1.4rem;
+    }
+
+    .contenedor {
+      max-width: 480px;
+      margin: auto;
+      padding: 1rem;
+    }
+
+    label {
+      font-size: 0.9rem;
+      font-weight: 600;
+      margin-top: 0.5rem;
+      display: block;
+    }
+
+    input {
+      width: 100%;
+      padding: 0.7rem;
+      margin-top: 0.25rem;
+      border: 1px solid #ccc;
+      border-radius: 6px;
+      font-size: 1rem;
+      box-sizing: border-box;
+    }
+
+    #notas {
+      min-height: 120px;
+      border: 1px solid #ccc;
+      border-radius: 6px;
+      padding: 0.7rem;
+      background: white;
+      margin-top: 0.25rem;
+    }
+
+    .color-buttons {
+      display: flex;
+      gap: 8px;
+      margin-top: 8px;
+    }
+
+    .color-buttons button {
+      flex: 1;
+      padding: 8px;
+      font-weight: 700;
+      border-radius: 6px;
+      border: none;
+      color: white;
+      font-size: 1.1rem;
+    }
+
+    .lista {
+      margin-top: 1.5rem;
+      background: white;
+      border-radius: 8px;
+      padding: 1rem;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.1);
+    }
+
+    .item {
+      padding: 0.7rem 0;
+      border-bottom: 1px solid #eee;
+      cursor: pointer;
+    }
+
+    .item:last-child {
+      border-bottom: none;
+    }
+
+    .thumbs {
+      display: flex;
+      gap: 6px;
+      margin-top: 6px;
+    }
+
+    .thumb {
+      width: 55px;
+      height: 55px;
+      background: #ddd;
+      border-radius: 4px;
+      object-fit: cover;
+    }
+
+    .barra {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      width: 100%;
+      background: #1976d2;
+      display: flex;
+      justify-content: space-around;
+      padding: 0.6rem 0;
+      box-shadow: 0 -2px 6px rgba(0,0,0,0.2);
+    }
+
+    .barra button {
+      padding: 0.6rem 1rem;
+      font-size: 1rem;
+      border-radius: 6px;
+      background: white;
+      color: #1976d2;
+      border: none;
+      font-weight: 600;
+    }
+
+    .fila-archivos {
+      display: flex;
+      gap: 5px;
+      margin-top: 8px;
+    }
+
+    .fila-archivos input {
+      flex: 1;
+      padding: 4px;
+    }
+  </style>
+</head>
+
+<body>
+  <header>Agenda diaria</header>
+
+  <!-- FORMULARIO -->
+  <div class="contenedor" id="formulario" style="display:none;">
+    <label>Fecha</label>
+    <input type="date" id="fecha" style="color:chocolate; font-weight:600;" />
+
+    <label>Hora</label>
+    <input type="time" id="hora" style="color:coral; font-weight:600;" />
+
+    <label>Asunto</label>
+    <input type="text" id="titulo"
+           style="font-size:1.3rem; color:purple; font-weight:700;" />
+
+    <label>Notas (puedes colorear palabras sueltas)</label>
+    <div id="notas" contenteditable="true"></div>
+
+    <label>Color del texto</label>
+    <div class="color-buttons">
+      <button id="cNegro" style="background:black;">N</button>
+      <button id="cRojo" style="background:red;">R</button>
+      <button id="cAzul" style="background:blue;">A</button>
+      <button id="cVerde" style="background:green;">V</button>
+      <button id="cSub" style="background:#555;">⎁</button>
+    </div>
+
+    <label>Adjuntar archivos (máx 5)</label>
+    <div class="fila-archivos">
+      <input type="file" accept="image/*" id="f1">
+      <input type="file" accept="image/*" id="f2">
+      <input type="file" accept="image/*" id="f3">
+      <input type="file" accept="image/*" id="f4">
+      <input type="file" accept="image/*" id="f5">
+    </div>
+  </div>
+
+  <!-- BUSCADOR -->
+  <div class="contenedor" id="buscador" style="display:none;">
+    <label>Buscar</label>
+    <input type="text" id="buscar-texto" placeholder="Escribe para filtrar..." />
+    <button id="btn-quitar-filtro" style="margin-top:0.5rem;">Quitar filtro</button>
+  </div>
+
+  <!-- LISTA -->
+  <div class="contenedor">
+    <div class="lista" id="lista"></div>
+  </div>
+
+  <!-- BARRA LISTA -->
+  <div class="barra" id="barra-lista">
+    <button id="btn-arriba">↑ Subir</button>
+    <button id="btn-add">Añadir</button>
+    <button id="btn-buscar">Buscar</button>
+    <button id="btn-abajo">↓ Bajar</button>
+  </div>
+
+  <!-- BARRA FORMULARIO -->
+  <div class="barra" id="barra-form" style="display:none;">
+    <button id="btn-guardar">Guardar</button>
+    <button id="btn-cancelar">Cancelar</button>
+  </div>
+
+<script>
+  const KEY = "agenda_movil";
+
+  const fecha = document.getElementById("fecha");
+  const hora = document.getElementById("hora");
+  const titulo = document.getElementById("titulo");
+  const notas = document.getElementById("notas");
+
+  // --- COLORES Y SUBRAYADO ---
+  function aplicarColor(color) {
+    document.execCommand("foreColor", false, color);
+  }
+
+  function aplicarSubrayado() {
+    document.execCommand("underline", false, null);
+  }
+
+  document.getElementById("cNegro").onclick = () => aplicarColor("black");
+  document.getElementById("cRojo").onclick  = () => aplicarColor("red");
+  document.getElementById("cAzul").onclick  = () => aplicarColor("blue");
+  document.getElementById("cVerde").onclick = () => aplicarColor("green");
+  document.getElementById("cSub").onclick   = () => aplicarSubrayado();
+
+  // --- ARCHIVOS ---
+  const fInputs = [
+    document.getElementById("f1"),
+    document.getElementById("f2"),
+    document.getElementById("f3"),
+    document.getElementById("f4"),
+    document.getElementById("f5")
+  ];
+
+  const formulario = document.getElementById("formulario");
+  const lista = document.getElementById("lista");
+
+  const barraLista = document.getElementById("barra-lista");
+  const barraForm = document.getElementById("barra-form");
+
+  const buscador = document.getElementById("buscador");
+  const buscarTexto = document.getElementById("buscar-texto");
+
+  let datos = [];
+  let editingIndex = null;
+
+  function cargar() {
+    datos = JSON.parse(localStorage.getItem(KEY) || "[]");
+
+    datos.sort((a, b) => {
+      const A = a.fecha + " " + (a.hora || "00:00");
+      const B = b.fecha + " " + (b.hora || "00:00");
+      return B.localeCompare(A);
+    });
+
+    lista.innerHTML = "";
+    datos.forEach((item, idx) => pintar(item, idx));
+  }
+
+  function pintar(item, idx) {
+    const div = document.createElement("div");
+    div.className = "item";
+
+    const archivos = item.archivos || Array(5).fill(null);
+    let thumbs = "";
+    for (let i = 0; i < 5; i++) {
+      thumbs += archivos[i]
+        ? `<img class="thumb" src="${archivos[i]}">`
+        : `<div class="thumb"></div>`;
+    }
+
+    div.innerHTML = `
+      <strong>
+        <span style="color:chocolate;">${item.fecha}</span>
+        —
+        <span style="color:coral;">${item.hora}</span>
+      </strong>
+
+      <div style="color:purple; font-weight:700; font-size:1.3rem;">
+        ${item.titulo}
+      </div>
+
+      <div class="notas">${item.notas || ""}</div>
+
+      <div class="thumbs">${thumbs}</div>
+    `;
+
+    div.onclick = () => empezarEdicion(idx);
+
+    lista.appendChild(div);
+  }
+
+  function empezarEdicion(idx) {
+    const item = datos[idx];
+    editingIndex = idx;
+
+    fecha.value = item.fecha;
+    hora.value = item.hora;
+    titulo.value = item.titulo;
+    titulo.disabled = true;
+    notas.innerHTML = "";
+
+    fInputs.forEach(f => f.value = "");
+
+    formulario.style.display = "block";
+    barraLista.style.display = "none";
+    barraForm.style.display = "flex";
+    buscador.style.display = "none";
+
+    window.scrollTo(0, 0);
+  }
+
+  function mostrarFormularioNuevo() {
+    const ahora = new Date();
+    fecha.value = ahora.toISOString().slice(0, 10);
+    hora.value = ahora.toTimeString().slice(0, 5);
+    titulo.value = "";
+    titulo.disabled = false;
+    notas.innerHTML = "";
+    editingIndex = null;
+
+    fInputs.forEach(f => f.value = "");
+
+    formulario.style.display = "block";
+    barraLista.style.display = "none";
+    barraForm.style.display = "flex";
+    buscador.style.display = "none";
+    window.scrollTo(0, 0);
+  }
+
+  document.getElementById("btn-add").onclick = mostrarFormularioNuevo;
+  document.getElementById("btn-cancelar").onclick = () => mostrarLista();
+
+  function mostrarLista() {
+    formulario.style.display = "none";
+    barraForm.style.display = "none";
+    barraLista.style.display = "flex";
+  }
+
+  document.getElementById("btn-guardar").onclick = async () => {
+    let archivosBase = Array(5).fill(null);
+    if (editingIndex !== null && datos[editingIndex].archivos) {
+      archivosBase = [...datos[editingIndex].archivos];
+    }
+
+    const archivos = [];
+    for (let i = 0; i < 5; i++) {
+      archivos[i] = fInputs[i].files.length > 0
+        ? await fileToBase64(fInputs[i].files[0])
+        : archivosBase[i];
+    }
+
+    const ahora = new Date();
+    const marca =
+      `<br><span style='color:orange;'>Modificado</span> ` +
+      `<span style='color:chocolate;'>${ahora.toISOString().slice(0, 10)}</span> ` +
+      `<span style='color:coral;'>${ahora.toTimeString().slice(0, 5)}</span><br>`;
+
+    let nuevoTexto = notas.innerHTML.trim();
+
+    if (editingIndex === null) {
+      datos.push({
+        fecha: fecha.value,
+        hora: hora.value,
+        titulo: titulo.value.trim() || "(Sin asunto)",
+        notas: nuevoTexto,
+        archivos
+      });
+
+    } else {
+      const item = datos[editingIndex];
+      if (nuevoTexto)
+        item.notas = (item.notas || "") + marca + nuevoTexto;
+      item.archivos = archivos;
+    }
+
+    localStorage.setItem(KEY, JSON.stringify(datos));
+    cargar();
+    mostrarLista();
+  };
+
+  function fileToBase64(file) {
+    return new Promise(res => {
+      const reader = new FileReader();
+      reader.onload = () => res(reader.result);
+      reader.readAsDataURL(file);
+    });
+  }
+
+  document.getElementById("btn-buscar").onclick = () => {
+    buscador.style.display =
+      buscador.style.display === "none" ? "block" : "none";
+  };
+
+  buscarTexto.oninput = () => {
+    const filtro = buscarTexto.value.toLowerCase();
+    document.querySelectorAll(".item").forEach(item => {
+      item.style.display = item.innerText.toLowerCase().includes(filtro)
+        ? "block"
+        : "none";
+    });
+  };
+
+  document.getElementById("btn-quitar-filtro").onclick = () => {
+    buscarTexto.value = "";
+    document.querySelectorAll(".item").forEach(i => i.style.display = "block");
+  };
+
+  document.getElementById("btn-arriba").onclick = () =>
+    window.scrollTo({ top: 0, behavior: "smooth" });
+
+  document.getElementById("btn-abajo").onclick = () =>
+    window.scrollTo({ top: document.body.scrollHeight, behavior: "smooth" });
+
+  cargar();
+</script>
+
+</body>
+</html>
